@@ -1,0 +1,28 @@
+/* 石墨灰 + 淡香槟黄；深浅同口径只换色阶。E 内凹槽面：面层 / 槽底 / 预览凸起。 */
+:root {
+  --face: #e6e3da; --slot: #f5f3ed; --card: #ffffff;
+  --ink: #262624; --muted: #5c5c58; --accent: #b08d4f; --line: rgba(38, 38, 36, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --face: #171718; --slot: #1d1d1f; --card: #262628; --ink: #ecece8; --muted: #a8a8a3; --accent: #e6d29b; --line: rgba(255, 255, 255, 0.09); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif; color: var(--ink); background: var(--face); }
+.panel { display: flex; flex-direction: column; height: 100vh; padding: 10px; gap: 10px; }
+.panel.narrow { width: 440px; margin: 0 auto; overflow-y: auto; }
+.tabs { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.tabs nav { display: flex; gap: 20px; margin-right: auto; }
+.tabs button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; min-height: 32px; padding: 0 2px; }
+.tabs button.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+.seg { display: flex; background: var(--slot); border-radius: 8px; padding: 2px; }
+.seg button { border-radius: 6px; min-height: 24px; padding: 0 10px; }
+.seg button.on { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.search input { width: 100%; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; background: var(--card); color: var(--ink); font: inherit; }
+.body { flex: 1; display: grid; grid-template-columns: 46% 1fr; gap: 12px; background: var(--slot); border-radius: 12px; padding: 10px; box-shadow: inset 0 2px 6px rgba(38, 38, 36, 0.12), inset 0 0 0 1px rgba(38, 38, 36, 0.07); overflow: auto; }
+.panel.narrow .body { grid-template-columns: 1fr; }
+.grip { height: 20px; display: grid; place-items: center; cursor: pointer; }
+.dots { width: 17px; height: 3px; background-image: radial-gradient(circle, var(--muted) 1.5px, transparent 1.6px); background-size: 7px 3px; }
+.preview { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.panel.narrow .preview { grid-template-columns: 1fr; }
+.preview figure { margin: 0; background: var(--card); border-radius: 12px; min-height: 120px; display: grid; place-items: center; color: var(--muted); box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.04); }
+.status { color: var(--muted); font-size: 12px; }
