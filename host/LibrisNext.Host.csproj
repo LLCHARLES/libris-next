@@ -1,12 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Libris Next 共享 Core（后端 + WebView2 面板 + 桥）。
+    构建口径照现仓 LLCHARLES/libris v0.1 的 Build.Shared.ps1 /
+    Build.Modern.ps1：
+    - 程序集名 LibrarySearch.Core-<版本>-net8（LibrarySearch 字样为
+      冻结宿主 ABI 保留，宿主 DLL 按此名加载 Core）；
+    - 无编译期 WebView2 引用（WebPanel/WebPreviewPane 晚绑定反射
+      加载 online/bin/webview2 程序集），同一份源码可编 netfx48；
+    - src/Plugin.cs 是 AD 薄宿主入口，引用 Altium SDK，不进 Core，
+      由 Build.Host.ps1 按 AD 版本单独编译；
+    - netfx48 / net6 / net10 变体用 Build.Core.ps1 生成，CI 只验
+      本 csproj 的 net8.0-windows。
+  -->
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>Library</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
-    <Nullable>enable</Nullable>
-    <AssemblyName>LibrisNext.Host</AssemblyName>
-    <RootNamespace>LibrisNext.Host</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>LibrarySearch.Core-0.2.0-net8</AssemblyName>
+    <RootNamespace>LibrarySearch</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <NoWarn>CA1416;SYSLIB0014;WFAC010</NoWarn>
+    <UseAppHost>false</UseAppHost>
+    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <Compile Include="src\*.cs" Exclude="src\Plugin.cs" />
   </ItemGroup>
 </Project>

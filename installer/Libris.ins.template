@@ -1,0 +1,16 @@
+ClientInsFile 1.0
+Server
+ EditorName = 'Libris'
+ EditorExePath = '__HOST_DLL__'
+ EditorDescription = 'Libris'
+ Version = 'Version __PLUGIN_VERSION__'
+ SystemExtension = True
+End
+PanelInfo
+ Name = 'Libris'
+ Category = '&System'
+ ButtonVisible = True
+ CanDockVertical = True
+ CanDockHorizontal = True
+End
+Command Name = 'ShowSearch' LongSummary = 'Show Libris' End

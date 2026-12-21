@@ -10,11 +10,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
         working-directory: web
       - run: npm run build
         working-directory: web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
   host:
+    # CI builds the shared core only. The csproj AssemblyName already
+    # yields the frozen name LibrarySearch.Core-0.2.0-net8.dll, which
+    # is what payload/host/ and the installer expect. The thin host
+    # LibrarySearch-0.2.0-AD<major>.dll needs the Altium SDK
+    # (Altium.Dxp.*.dll) and can only be built on a machine with AD
+    # via host/Build.Host.ps1, so the CI package below is a marked
+    # placeholder for the host part and must not be published as a
+    # release; real releases are packaged on Windows (tools/package.ps1)
+    # after Build.Host.ps1.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +38,129 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet build host/LibrisNext.Host.csproj -c Release
+      - name: Stage core DLL under its frozen name
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem host/bin/Release -Recurse -Filter 'LibrarySearch.Core-0.2.0*.dll' |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $dll) { throw 'LibrarySearch.Core-0.2.0*.dll not found after build' }
+          New-Item -ItemType Directory -Path artifact/host -Force | Out-Null
+          Copy-Item $dll.FullName artifact/host
+          Write-Host "Staged core: $($dll.Name) (thin host LibrarySearch-0.2.0-AD<major>.dll needs the Altium SDK; not built in CI)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-build
+          path: artifact/host
+          if-no-files-found: error
+  converter:
+    # Crate lives in a versioned subdirectory:
+    # converter/easyeda2altium-*/Cargo.toml ([[bin]] easyeda2altium).
+    # cargo test/build run in that directory; the produced
+    # target/release/easyeda2altium.exe is staged under that exact
+    # name and lands in payload/online/bin/easyeda2altium.exe.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Note missing converter sources
+        if: hashFiles('converter/easyeda2altium-*/Cargo.toml') == ''
+        shell: pwsh
+        run: |
+          Write-Host '::notice::converter/easyeda2altium-*/Cargo.toml not present - cargo test/build skipped, package will be a marked placeholder for the converter part.'
+          New-Item -ItemType Directory -Path artifact/converter -Force | Out-Null
+          Set-Content -LiteralPath artifact/converter/CONVERTER-ABSENT.txt -Value 'converter sources absent in this checkout; placeholder converter part is expected'
+      - uses: dtolnay/rust-toolchain@stable
+        if: hashFiles('converter/easyeda2altium-*/Cargo.toml') != ''
+      - name: cargo test + build (in crate directory)
+        if: hashFiles('converter/easyeda2altium-*/Cargo.toml') != ''
+        shell: pwsh
+        run: |
+          $crates = @(Get-ChildItem -Path 'converter/easyeda2altium-*/Cargo.toml' -File)
+          if ($crates.Count -ne 1) { throw "Expected exactly one converter/easyeda2altium-*/Cargo.toml, found $($crates.Count)" }
+          Push-Location $crates[0].DirectoryName
+          try {
+            cargo test --release --locked
+            if ($LASTEXITCODE -ne 0) { throw 'cargo test failed' }
+            cargo build --release --locked
+            if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
+          } finally { Pop-Location }
+      - name: Stage converter binary as easyeda2altium.exe
+        if: hashFiles('converter/easyeda2altium-*/Cargo.toml') != ''
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path 'converter/easyeda2altium-*/target/release/easyeda2altium.exe' -File |
+            Select-Object -First 1
+          if (-not $exe) { throw 'target/release/easyeda2altium.exe not found after cargo build' }
+          New-Item -ItemType Directory -Path artifact/converter -Force | Out-Null
+          Copy-Item $exe.FullName artifact/converter/easyeda2altium.exe
+      # Always upload: the exe on success, CONVERTER-ABSENT.txt when the
+      # sources are genuinely absent. A cargo failure fails this job
+      # (and therefore the package job via needs) instead of being
+      # masked as a placeholder converter part.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: converter-build
+          path: artifact/converter
+          if-no-files-found: error
+  package:
+    # Assemble the zip from the real web/core/converter artifacts and
+    # verify the finished zip itself (deployment checklist, hash
+    # manifest, version stamps). WebView2 assemblies come from the
+    # vendored tools/webview2/ in the checkout. The thin host cannot
+    # be built in CI (no Altium SDK), so this is a clearly marked
+    # placeholder package: verify passes only with
+    # --allow-placeholders, and the step below proves the default
+    # verify (and the installer) refuse it.
+    runs-on: windows-latest
+    needs: [web, host, converter]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-build
+          path: artifact/host
+      # No continue-on-error: the converter job always uploads either
+      # the exe or an explicit absent-marker, so a download failure
+      # here is a real failure, never a silent placeholder.
+      - name: Download converter build
+        uses: actions/download-artifact@v4
+        with:
+          name: converter-build
+          path: artifact/converter
+      - name: Assemble and verify placeholder package (no thin host in CI)
+        shell: pwsh
+        run: |
+          $packageArgs = @('tools/package.py', '--host-dir', 'artifact/host',
+                           '--webview2-dir', 'tools/webview2',
+                           '--allow-placeholders')
+          if (Test-Path -LiteralPath 'artifact/converter/easyeda2altium.exe') {
+            $packageArgs += @('--converter', 'artifact/converter/easyeda2altium.exe')
+          } elseif (Test-Path -LiteralPath 'artifact/converter/CONVERTER-ABSENT.txt') {
+            if (Get-ChildItem -Path 'converter/easyeda2altium-*/Cargo.toml' -File -ErrorAction SilentlyContinue) {
+              throw 'Converter sources are present but the converter job reported them absent; refusing to mask that as a placeholder.'
+            }
+            Write-Host '::warning::Converter sources absent - converter part will be a placeholder too.'
+          } else {
+            throw 'Converter artifact contains neither easyeda2altium.exe nor CONVERTER-ABSENT.txt; the converter build failed or its artifact was lost - not masking it as a placeholder.'
+          }
+          python @packageArgs
+          if ($LASTEXITCODE -ne 0) { throw 'package.py failed' }
+          python tools/verify_package.py dist/LibrisNext-v0.2.0.zip --allow-placeholders
+          if ($LASTEXITCODE -ne 0) { throw 'verify_package.py --allow-placeholders failed - package layout is broken' }
+          python tools/verify_package.py dist/LibrisNext-v0.2.0.zip
+          if ($LASTEXITCODE -eq 0) { throw 'verify_package.py without --allow-placeholders unexpectedly passed a placeholder package' }
+          Write-Host 'Placeholder package correctly refused by default verify (thin host missing in CI).'
+          $global:LASTEXITCODE = 0
+      - name: Sample table (offline; rendering is real-machine only)
+        run: python tools/check_samples.py --offline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libris-next-package-placeholder
+          path: dist/LibrisNext-v0.2.0.zip
+          if-no-files-found: error
