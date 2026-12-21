@@ -14,7 +14,7 @@ $sources=@(
  'src\LibraryStore.cs','src\UnifiedLibrary.cs','src\HostLibraryRefresh.cs',
  'src\PortableJson.cs','src\Diagnostics.cs','src\ModelSearch.cs',
  'src\PreviewPane.cs','src\WebPreviewPane.cs','src\Updates.cs',
- 'src\UiTheme.cs','src\PartStatus.cs','src\PanelLayout.cs',
+ 'src\UiTheme.cs','src\UiHelpers.cs','src\PartStatus.cs','src\PanelLayout.cs',
  'src\ToolbarLayout.cs','src\BackendService.cs','src\Bridge.cs',
  'src\WebPanel.cs')
 if((Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'src\LibraryStore.cs')) -notmatch ('Version="'+[regex]::Escape($Version)+'"')){

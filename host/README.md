@@ -20,6 +20,9 @@ type 的 result 形状见 [BRIDGE.md](BRIDGE.md)。
 - `src/PortableJson.cs`、`src/Diagnostics.cs`、`src/PartStatus.cs`
 - `src/UiTheme.cs`、`src/PanelLayout.cs`、`src/ToolbarLayout.cs` — 设置模型与派生
 - `src/Updates.cs` — 更新检查（`UpdatePage` WinForms 页未启用）
+- `src/UiHelpers.cs` — 现版 UI 辅助类型最小抽取（`PanelButton`/
+  `DragSplitter` 及依赖，`UpdatePage`/GDI 回退预览引用；面板专属
+  呈现未移植，见文件头注释）
 
 新写（编排/容器，不含业务规则）：
 
