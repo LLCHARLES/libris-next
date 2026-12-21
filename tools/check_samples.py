@@ -76,7 +76,26 @@ def inspect(code: str, payload: dict) -> dict:
     }
 
 
+def _ensure_utf8_stdio() -> None:
+    """Force UTF-8 output so Chinese text cannot crash on Windows.
+
+    Windows consoles / CI runners may default stdout/stderr to a legacy
+    code page (e.g. cp1252), where printing the Chinese sample table
+    raises UnicodeEncodeError and exits 1. Reconfiguring to UTF-8 with
+    errors="replace" makes output encoding-independent; replace (not
+    strict) guarantees printing itself can never fail the check.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--offline", action="store_true",
                         help="skip network; print the sample table only")

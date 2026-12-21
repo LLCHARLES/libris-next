@@ -158,6 +158,12 @@ jobs:
           Write-Host 'Placeholder package correctly refused by default verify (thin host missing in CI).'
           $global:LASTEXITCODE = 0
       - name: Sample table (offline; rendering is real-machine only)
+        # Belt and braces with the script's own stdout/stderr UTF-8
+        # reconfigure: the sample table is Chinese and Windows runners
+        # may default to a legacy code page (cp1252), which crashed
+        # this step with UnicodeEncodeError (exit 1).
+        env:
+          PYTHONUTF8: '1'
         run: python tools/check_samples.py --offline
       - uses: actions/upload-artifact@v4
         with:
